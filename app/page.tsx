@@ -1,90 +1,117 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import DashboardLayout from "@/components/layout/DashboardLayout";
+import { api, ApiError, qs } from "@/lib/api";
+import { canWrite, getUser } from "@/lib/auth";
+import { enumLabels } from "@/lib/labels";
+import { MKT_COLS, MKT_KEY, toPayload, toRow, type Row } from "@/lib/mapping";
+import type { Paged, SiteData } from "@/lib/types";
 import "./mkt-prototype.css";
 
-type Origin = "lama" | "baru" | "edit";
-type Row = { v: Record<string, string>; o: Origin; m: boolean };
-
-const COLS = [
-  "MKT", "SOW", "MKT Status", "Status PID", "PID", "PID Year", "PORTOFOLIO",
-  "region", "site_id", "site_name", "Progress Project", "Status IOMS", "Remarks",
-  "Status PO", "PO", "capex_batch", "sow_equipment", "update_infra_type",
-  "tower_provider",
-];
-const KEY = "site_id";
-const IDS = ["MKT", "PID", "site_id"];
-const AB = "ABC";
 const SZ = 8;
+const WARN_PATH = "M12 3l10 18H2L12 3zM12 10v5M12 18h.01";
 
-const LBL: Record<Origin, [string, string]> = {
-  lama: ["Data lama", "b-lama"],
-  baru: ["Baru", "b-baru"],
-  edit: ["Diedit manual", "b-edit"],
-};
+const isMom = (r: Row) => (r.v["MKT"] ?? "").trim().toUpperCase() === "MOM";
 
-function makeRow(i: number): Row {
-  const n = String(i).padStart(3, "0");
-  const v: Record<string, string> = {};
-  COLS.forEach((c) => (v[c] = "Contoh " + AB[i % 3]));
-  v["MKT"] = "MKT-CONTOH-" + (1 + Math.floor((i - 1) / 4));
-  v["PID"] = i <= 8 ? "PID-CONTOH-" + n : "";
-  v["site_id"] = "CONTOH-" + n;
-  v["site_name"] = "Site contoh " + n;
-  v["Remarks"] = "Catatan contoh";
-  return { v, o: "lama", m: false };
-}
+const toRows = (list: SiteData[]) =>
+  list.map((r) => toRow(MKT_COLS, r as unknown as Record<string, any>));
 
-function initialRows(): Row[] {
-  const rows = Array.from({ length: 12 }, (_, k) => makeRow(k + 1));
-  rows[5].o = "edit";
-  rows[5].v["Remarks"] = "Diedit manual";
-  rows[2].m = true;
-  rows[2].v["MKT"] = "";
-  rows[9].m = true;
-  rows[9].v["MKT"] = "";
-  return rows;
-}
-
-function Icon({ d }: { d: string }) {
-  return (
-    <svg className="i" viewBox="0 0 24 24" aria-hidden="true">
-      <path d={d} />
-    </svg>
+async function fetchMom(): Promise<Row[]> {
+  const res = await api.get<Paged<SiteData>>(
+    "/site-data" + qs({ search: "MOM", page: 1, limit: 1000 })
   );
+  return toRows(res.data).filter(isMom);
 }
+
+const matches = (r: Row, kw: string) =>
+  !kw || Object.values(r.v).some((v) => v.toLowerCase().includes(kw.toLowerCase()));
 
 export default function Home() {
   const router = useRouter();
-  const [rows, setRows] = useState<Row[]>(initialRows);
-  const [by, setBy] = useState("site_id");
+
+  const [writable, setWritable] = useState(false);
+  const [rows, setRows] = useState<Row[]>([]);
+  const [total, setTotal] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
+  const [momCount, setMomCount] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [loadErr, setLoadErr] = useState("");
+
   const [q, setQ] = useState("");
-  const [f, setF] = useState("all");
+  const [qd, setQd] = useState("");
+  const [f, setF] = useState<"all" | "mom">("all");
   const [pg, setPg] = useState(0);
 
-  const [editKey, setEditKey] = useState<string | null>(null);
+  const [editing, setEditing] = useState<Row | null>(null);
   const [form, setForm] = useState<Record<string, string>>({});
   const [changes, setChanges] = useState<[string, string, string][] | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saveErr, setSaveErr] = useState("");
+
   const [toastMsg, setToastMsg] = useState("");
   const [toastOn, setToastOn] = useState(false);
+  const reqId = useRef(0);
 
-  const momCount = rows.filter((r) => r.m).length;
-  const editing = rows.find((r) => r.v[KEY] === editKey) ?? null;
+  useEffect(() => {
+    setWritable(canWrite(getUser()?.role));
+  }, []);
 
-  const list = useMemo(() => {
-    const kw = q.trim().toLowerCase();
-    return rows.filter((r) => {
-      if (!(f === "all" || r.o === f || (f === "mom" && r.m))) return false;
-      if (kw && String(r.v[by]).toLowerCase().indexOf(kw) < 0) return false;
-      return true;
-    });
-  }, [rows, q, by, f]);
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setQd(q);
+      setPg(0);
+    }, 300);
+    return () => clearTimeout(t);
+  }, [q]);
 
-  const max = Math.max(0, Math.ceil(list.length / SZ) - 1);
-  const page = Math.min(pg, max);
-  const slice = list.slice(page * SZ, page * SZ + SZ);
+  const load = useCallback(async () => {
+    const id = ++reqId.current;
+    setLoading(true);
+    setLoadErr("");
+    try {
+      if (f === "mom") {
+        const all = (await fetchMom()).filter((r) => matches(r, qd));
+        if (id !== reqId.current) return;
+        const pages = Math.max(1, Math.ceil(all.length / SZ));
+        const p = Math.min(pg, pages - 1);
+        setRows(all.slice(p * SZ, p * SZ + SZ));
+        setTotal(all.length);
+        setTotalPages(pages);
+      } else {
+        const res = await api.get<Paged<SiteData>>(
+          "/site-data" + qs({ search: qd, page: pg + 1, limit: SZ })
+        );
+        if (id !== reqId.current) return;
+        setRows(toRows(res.data));
+        setTotal(res.total);
+        setTotalPages(Math.max(1, res.totalPages));
+      }
+    } catch (e) {
+      if (id !== reqId.current) return;
+      setLoadErr(e instanceof ApiError ? e.message : "Gagal memuat data.");
+    } finally {
+      if (id === reqId.current) setLoading(false);
+    }
+  }, [qd, pg, f]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const loadMom = useCallback(async () => {
+    try {
+      setMomCount((await fetchMom()).length);
+    } catch {
+      /* banner MOM tidak kritis */
+    }
+  }, []);
+
+  useEffect(() => {
+    loadMom();
+  }, [loadMom]);
 
   function toast(t: string) {
     setToastMsg(t);
@@ -92,17 +119,19 @@ export default function Home() {
     setTimeout(() => setToastOn(false), 2800);
   }
 
-  function openDrawer(key: string) {
-    const r = rows.find((x) => x.v[KEY] === key);
-    if (!r) return;
+  function openDrawer(r: Row) {
+    setEditing(r);
     setForm({ ...r.v });
     setChanges(null);
-    setEditKey(key);
+    setConfirmDelete(false);
+    setSaveErr("");
   }
 
   function closeDrawer() {
-    setEditKey(null);
+    setEditing(null);
     setChanges(null);
+    setConfirmDelete(false);
+    setSaveErr("");
   }
 
   useEffect(() => {
@@ -116,38 +145,89 @@ export default function Home() {
   function onSave() {
     if (!editing) return;
     const ch: [string, string, string][] = [];
-    COLS.forEach((col) => {
-      if (col !== KEY && form[col] !== editing.v[col]) {
-        ch.push([col, editing.v[col], form[col]]);
+    MKT_COLS.forEach((c) => {
+      if (c.label !== MKT_KEY && form[c.label] !== editing.v[c.label]) {
+        ch.push([c.label, editing.v[c.label], form[c.label]]);
       }
     });
     if (!ch.length) {
       toast("Tidak ada perubahan");
       return;
     }
+    setSaveErr("");
     setChanges(ch);
   }
 
-  function onConfirm() {
+  async function onConfirm() {
     if (!editing || !changes) return;
-    const was = editing.m;
-    setRows((prev) =>
-      prev.map((r) => {
-        if (r.v[KEY] !== editing.v[KEY]) return r;
-        const v = { ...r.v };
-        changes.forEach((x) => (v[x[0]] = x[2]));
-        let m = r.m;
-        if (m && v["MKT"].trim()) m = false;
-        return { v, o: "edit", m };
-      })
-    );
-    const n = changes.length;
-    closeDrawer();
-    const resolved = was && (form["MKT"] ?? "").trim() !== "";
-    toast(resolved ? "MKT resmi tercatat — MOM digantikan" : "Berhasil: " + n + " kolom diperbarui");
+    setSaving(true);
+    setSaveErr("");
+    try {
+      const only = changes.map((x) => x[0]);
+      await api.put(`/site-data/${editing.id}`, toPayload(MKT_COLS, form, only));
+
+      const newMkt = (form["MKT"] ?? "").trim();
+      const resolved = isMom(editing) && newMkt !== "" && newMkt.toUpperCase() !== "MOM";
+      const n = changes.length;
+      closeDrawer();
+      toast(resolved ? "MKT resmi tercatat — MOM digantikan" : `Berhasil: ${n} kolom diperbarui`);
+      load();
+      loadMom();
+    } catch (e) {
+      setSaveErr(e instanceof ApiError ? e.message : "Gagal menyimpan perubahan.");
+    } finally {
+      setSaving(false);
+    }
   }
 
-  const open = editKey !== null;
+  async function onConfirmDelete() {
+    if (!editing) return;
+    setSaving(true);
+    setSaveErr("");
+    try {
+      await api.del(`/site-data/${editing.id}`);
+      const keyVal = editing.v[MKT_KEY];
+      closeDrawer();
+      toast(`Data ${keyVal} berhasil dihapus`);
+      load();
+      loadMom();
+    } catch (e) {
+      setSaveErr(e instanceof ApiError ? e.message : "Gagal menghapus data.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function onDownload() {
+    try {
+      toast("Menyiapkan unduhan…");
+      let all: Row[];
+      if (f === "mom") {
+        all = (await fetchMom()).filter((r) => matches(r, qd));
+      } else {
+        const res = await api.get<Paged<SiteData>>(
+          "/site-data" + qs({ search: qd, page: 1, limit: 100000 })
+        );
+        all = toRows(res.data);
+      }
+      const head = MKT_COLS.map((c) => c.label);
+      const lines = all.map((r) => MKT_COLS.map((c) => r.v[c.label]));
+      const csv = [head, ...lines]
+        .map((row) => row.map((x) => `"${String(x).replace(/"/g, '""')}"`).join(","))
+        .join("\n");
+      const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "data-monitoring-mkt.csv";
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (e) {
+      toast(e instanceof ApiError ? e.message : "Gagal mengunduh data.");
+    }
+  }
+
+  const open = editing !== null;
 
   return (
     <DashboardLayout>
@@ -161,7 +241,9 @@ export default function Home() {
         <div>
           {momCount > 0 && (
             <div className="alert warn" role="status">
-              <Icon d="M12 3l10 18H2L12 3zM12 10v5M12 18h.01" />
+              <svg className="i" viewBox="0 0 24 24" aria-hidden="true">
+                <path d={WARN_PATH} />
+              </svg>
               <span>
                 <strong>{momCount} data berasal dari MOM.</strong> MKT resmi belum
                 terbit dan wajib dikejar untuk menggantikan MOM.
@@ -183,100 +265,81 @@ export default function Home() {
               <div>
                 <h1>Monitoring MKT Telkomsel</h1>
                 <p className="sub">
-                  Data MKT hasil upload Excel. Klik baris untuk melihat atau
-                  mengedit data.
+                  Data MKT hasil upload Excel. Klik baris untuk melihat
+                  {writable ? " atau mengedit" : ""} data.
                 </p>
               </div>
-              <span className="tag" title="Data contoh — bukan data real.">
-                Data contoh
-              </span>
             </div>
 
             <div className="bar">
-              <select
-                aria-label="Cari berdasarkan"
-                value={by}
-                onChange={(e) => {
-                  setBy(e.target.value);
-                  setPg(0);
-                }}
-              >
-                {IDS.map((x) => (
-                  <option key={x} value={x}>
-                    Cari: {x}
-                  </option>
-                ))}
-              </select>
               <input
                 type="search"
                 aria-label="Cari"
                 value={q}
-                placeholder={"Cari berdasarkan " + by}
-                onChange={(e) => {
-                  setQ(e.target.value);
-                  setPg(0);
-                }}
+                placeholder="Cari site_id, site_name, MKT, atau PID"
+                onChange={(e) => setQ(e.target.value)}
               />
               <select
-                aria-label="Filter asal data"
+                aria-label="Filter data"
                 value={f}
                 onChange={(e) => {
-                  setF(e.target.value);
+                  setF(e.target.value as "all" | "mom");
                   setPg(0);
                 }}
               >
                 <option value="all">Semua data</option>
                 <option value="mom">MOM — MKT belum terbit</option>
-                <option value="baru">Baru dari upload terakhir</option>
-                <option value="edit">Sudah diedit manual</option>
-                <option value="lama">Data lama</option>
               </select>
               <span className="grow" />
-              <button
-                className="btn dl"
-                onClick={() =>
-                  toast("Simulasi: data sesuai filter akan diunduh. Format file belum ditentukan.")
-                }
-              >
+              <button className="btn dl" onClick={onDownload}>
                 Download
               </button>
-              <button className="btn p" onClick={() => router.push("/upload-mkt")}>
-                Upload MKT
-              </button>
+              {writable && (
+                <button className="btn p" onClick={() => router.push("/upload-mkt")}>
+                  Upload MKT
+                </button>
+              )}
             </div>
 
-            <div className="tw">
+            {loadErr && (
+              <div className="alert err" role="alert" style={{ marginTop: 16 }}>
+                <svg className="i" viewBox="0 0 24 24" aria-hidden="true">
+                  <circle cx="12" cy="12" r="9" />
+                  <path d="M12 7v6M12 16.5h.01" />
+                </svg>
+                <span>{loadErr}</span>
+                <button className="btn" onClick={load}>
+                  Coba lagi
+                </button>
+              </div>
+            )}
+
+            <div className="tw" style={{ opacity: loading && rows.length ? 0.6 : 1 }}>
               <table>
                 <thead>
                   <tr>
-                    <th className="stc">Asal data</th>
-                    {COLS.map((col) => (
-                      <th key={col}>{col}</th>
+                    {MKT_COLS.map((c) => (
+                      <th key={c.label}>{c.label}</th>
                     ))}
                   </tr>
                 </thead>
                 <tbody>
-                  {slice.map((r) => (
+                  {rows.map((r) => (
                     <tr
-                      key={r.v[KEY]}
+                      key={r.id}
                       className="c"
                       tabIndex={0}
-                      onClick={() => openDrawer(r.v[KEY])}
+                      onClick={() => openDrawer(r)}
                       onKeyDown={(e) => {
-                        if (e.key === "Enter") openDrawer(r.v[KEY]);
+                        if (e.key === "Enter") openDrawer(r);
                       }}
                     >
-                      <td className="stc">
-                        <span className={"badge " + LBL[r.o][1]}>{LBL[r.o][0]}</span>
-                      </td>
-                      {COLS.map((col) => {
-                        const v = r.v[col];
+                      {MKT_COLS.map((c) => {
+                        const v = r.v[c.label];
                         return (
-                          <td key={col} className={col === KEY ? "id" : undefined}>
-                            {col === "MKT" && r.m ? (
-                              <span className="badge b-mom">
-                                MOM · MKT resmi belum terbit
-                              </span>
+                          <td key={c.label} className={c.label === MKT_KEY ? "id" : undefined}>
+                            {c.label === "MKT" && isMom(r) ? (
+                              <span className="badge b-mom">MOM · MKT resmi belum terbit</span>
                             ) : v === "" ? (
                               <span className="ph">—</span>
                             ) : (
@@ -291,7 +354,10 @@ export default function Home() {
               </table>
             </div>
 
-            {list.length === 0 && (
+            {loading && rows.length === 0 && !loadErr && (
+              <div className="empty">Memuat data…</div>
+            )}
+            {!loading && !loadErr && rows.length === 0 && (
               <div className="empty">
                 Tidak ada data yang cocok. Ubah kata kunci atau filter.
               </div>
@@ -299,15 +365,19 @@ export default function Home() {
 
             <div className="pg">
               <span>
-                {list.length
-                  ? `Menampilkan ${page * SZ + 1}–${page * SZ + slice.length} dari ${list.length} data contoh`
+                {total
+                  ? `Menampilkan ${pg * SZ + 1}–${pg * SZ + rows.length} dari ${total} data`
                   : "0 data"}
               </span>
               <span>
-                <button className="btn" disabled={page === 0} onClick={() => setPg(page - 1)}>
+                <button className="btn" disabled={pg === 0} onClick={() => setPg(pg - 1)}>
                   Sebelumnya
                 </button>{" "}
-                <button className="btn" disabled={page >= max} onClick={() => setPg(page + 1)}>
+                <button
+                  className="btn"
+                  disabled={pg >= totalPages - 1}
+                  onClick={() => setPg(pg + 1)}
+                >
                   Berikutnya
                 </button>
               </span>
@@ -324,47 +394,121 @@ export default function Home() {
           <h2>Detail data MKT</h2>
           <p className="ph" style={{ margin: 0 }}>
             {editing
-              ? `Record: ${KEY} = ${editing.v[KEY]}. Hanya kolom yang Anda ubah yang akan diperbarui.`
+              ? `Record: ${MKT_KEY} = ${editing.v[MKT_KEY]}.` +
+                (writable ? " Hanya kolom yang Anda ubah yang akan diperbarui." : "")
               : ""}
           </p>
 
-          {editing?.m && (
+          {editing && isMom(editing) && (
             <div className="alert warn" style={{ margin: "14px 0 0" }}>
-              <Icon d="M12 3l10 18H2L12 3zM12 10v5M12 18h.01" />
+              <svg className="i" viewBox="0 0 24 24" aria-hidden="true">
+                <path d={WARN_PATH} />
+              </svg>
               <span>
-                Data ini berasal dari <strong>MOM</strong>. Isi kolom MKT dengan
-                nomor resmi setelah terbit untuk menggantikan MOM.
+                Data ini berasal dari <strong>MOM</strong>. Isi kolom MKT dengan nomor resmi
+                setelah terbit untuk menggantikan MOM.
               </span>
             </div>
           )}
 
-          {editing && !changes && (
+          {saveErr && (
+            <div className="alert err" role="alert" style={{ margin: "14px 0 0" }}>
+              <svg className="i" viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="9" />
+                <path d="M12 7v6M12 16.5h.01" />
+              </svg>
+              <span>{saveErr}</span>
+            </div>
+          )}
+
+          {editing && !changes && !confirmDelete && (
             <>
               <div>
-                {COLS.map((col, k) => (
-                  <div key={col}>
-                    <label htmlFor={"fd" + k}>
-                      {col}
-                      {col === KEY ? " (kunci data, tidak dapat diubah)" : ""}
-                    </label>
-                    <input
-                      id={"fd" + k}
-                      value={form[col] ?? ""}
-                      readOnly={col === KEY}
-                      onChange={(e) => setForm({ ...form, [col]: e.target.value })}
-                    />
-                  </div>
-                ))}
+                {MKT_COLS.map((c, k) => {
+                  const isKey = c.label === MKT_KEY;
+                  const val = form[c.label] ?? "";
+                  const options = c.kind === "enum" ? enumLabels(c.enumType!) : [];
+                  return (
+                    <div key={c.label}>
+                      <label htmlFor={"fd" + k}>
+                        {c.label}
+                        {isKey ? " (kunci data, tidak dapat diubah)" : ""}
+                      </label>
+                      {c.kind === "enum" ? (
+                        <select
+                          id={"fd" + k}
+                          value={val}
+                          disabled={!writable}
+                          onChange={(e) => setForm({ ...form, [c.label]: e.target.value })}
+                        >
+                          <option value="">—</option>
+                          {val && !options.includes(val) && <option value={val}>{val}</option>}
+                          {options.map((o) => (
+                            <option key={o} value={o}>
+                              {o}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        <input
+                          id={"fd" + k}
+                          value={val}
+                          readOnly={isKey || !writable}
+                          onChange={(e) => setForm({ ...form, [c.label]: e.target.value })}
+                        />
+                      )}
+                    </div>
+                  );
+                })}
               </div>
               <div className="row">
-                <button className="btn p" onClick={onSave}>
-                  Simpan perubahan
-                </button>
+                {writable && (
+                  <button className="btn p" onClick={onSave}>
+                    Simpan perubahan
+                  </button>
+                )}
                 <button className="btn" onClick={closeDrawer}>
+                  {writable ? "Batal" : "Tutup"}
+                </button>
+                {writable && (
+                  <button
+                    className="btn"
+                    style={{ marginLeft: "auto", color: "#ef4444" }}
+                    onClick={() => {
+                      setSaveErr("");
+                      setConfirmDelete(true);
+                    }}
+                  >
+                    Hapus
+                  </button>
+                )}
+              </div>
+            </>
+          )}
+
+          {editing && confirmDelete && (
+            <div>
+              <h2 style={{ fontSize: 15, margin: "16px 0 0" }}>Konfirmasi hapus data</h2>
+              <p className="ph" style={{ margin: "6px 0 0" }}>
+                Yakin ingin menghapus record{" "}
+                <strong style={{ color: "var(--ink)" }}>
+                  {MKT_KEY} = {editing.v[MKT_KEY]}
+                </strong>{" "}
+                secara permanen dari database?
+              </p>
+              <div className="row">
+                <button className="btn p" onClick={onConfirmDelete} disabled={saving}>
+                  {saving ? "Menghapus…" : "Ya, hapus data"}
+                </button>
+                <button
+                  className="btn"
+                  onClick={() => setConfirmDelete(false)}
+                  disabled={saving}
+                >
                   Batal
                 </button>
               </div>
-            </>
+            </div>
           )}
 
           {editing && changes && (
@@ -373,7 +517,7 @@ export default function Home() {
               <p className="ph" style={{ margin: "4px 0 0" }}>
                 Record:{" "}
                 <strong style={{ color: "var(--ink)" }}>
-                  {KEY} = {editing.v[KEY]}
+                  {MKT_KEY} = {editing.v[MKT_KEY]}
                 </strong>
                 . Kolom lain tidak berubah.
               </p>
@@ -398,10 +542,10 @@ export default function Home() {
                 </tbody>
               </table>
               <div className="row">
-                <button className="btn p" onClick={onConfirm}>
-                  Konfirmasi dan simpan
+                <button className="btn p" onClick={onConfirm} disabled={saving}>
+                  {saving ? "Menyimpan…" : "Konfirmasi dan simpan"}
                 </button>
-                <button className="btn" onClick={() => setChanges(null)}>
+                <button className="btn" onClick={() => setChanges(null)} disabled={saving}>
                   Kembali
                 </button>
               </div>

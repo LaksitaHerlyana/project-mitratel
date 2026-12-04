@@ -1,5 +1,4 @@
 @import "tailwindcss";
-@custom-variant dark (&:where(.dark, .dark *));
 
 :root {
   --background: #f4f6f8;
@@ -16,13 +15,6 @@
   --muted: #64748b;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
 * {
   box-sizing: border-box;
 }
@@ -36,7 +28,28 @@ body {
   margin: 0;
   background: var(--background);
   color: var(--foreground);
-  font-family: var(--font-geist-sans), Arial, sans-serif;
+  font-family: var(--font-geist-sans), "IBM Plex Sans", "Segoe UI", Arial, sans-serif;
+}
+
+svg {
+  max-width: 100%;
+}
+
+nav svg,
+aside svg,
+header svg,
+button svg,
+[role="navigation"] svg,
+.i {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  flex-shrink: 0;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .theme-shell {
@@ -102,10 +115,6 @@ html[data-theme="dark"] {
 .theme-shell.dark input::placeholder {
   color: #8b929c;
 }
-
-/* (dihapus) aturan warna paksa untuk h1, h2, td, th, span, label, p
-   karena menimpa warna badge, banner amber, dll. Warna sekarang
-   diwarisi dari .theme-shell.dark main. */
 
 .theme-shell.dark [class~="bg-amber-50"] {
   background-color: #382d14;
@@ -281,10 +290,6 @@ html[data-theme="dark"] {
   color: #92400e;
 }
 
-/* (dihapus) button, input, select, textarea { font: inherit; }
-   Tailwind preflight sudah mengatur ini. Aturan tanpa layer
-   membuat text-[13px] dan font-semibold tidak berlaku. */
-
 button {
   cursor: pointer;
 }
@@ -293,7 +298,6 @@ button {
   background: #fecaca;
   color: #991b1b;
 }
-
 
 /* Perbaikan tampilan Data Work Order mode gelap */
 .theme-shell.dark main h1 {
@@ -309,15 +313,10 @@ button {
   color: #cbd0d7 !important;
 }
 
-/* (dihapus) aturan warna paksa untuk tombol di main (menimpa tombol amber) */
-
-
 /* =========================================
    PROTOTYPE MONITORING ORDER - DARK GLASS UI
    ========================================= */
 
-/* Selector ditambah .theme-shell.dark agar variabel selalu terbaca,
-   baik dark mode lewat data-theme maupun lewat class .dark */
 html[data-theme="dark"],
 .theme-shell.dark {
   --bg: #0e1013;

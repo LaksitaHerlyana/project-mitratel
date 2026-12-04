@@ -1,39 +1,36 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import DashboardLayout from "@/components/layout/DashboardLayout";
-// Sesuaikan path ini dengan lokasi mkt-prototype.css di project-mu
+import { api, ApiError, qs } from "@/lib/api";
+import { canWrite, getUser } from "@/lib/auth";
+import { enumLabels } from "@/lib/labels";
+import { WO_COLS, WO_KEY, toPayload, toRow, type Row } from "@/lib/mapping";
+import type { Paged, WorkOrder } from "@/lib/types";
 import "../mkt-prototype.css";
 
-type Origin = "lama" | "baru" | "edit";
-type Row = { v: Record<string, string>; o: Origin };
-
-const COLS = [
-  "Bulan", "Customer Table", "TG / ETG", "Batch", "SOW KOM", "Name",
-  "WO Release Date", "Sales Order", "Project ID", "PID Reference", "Old Site ID",
-  "Site ID Tenant", "Site Name Tenant", "Region", "Area", "District or City",
-  "Province", "Product Scope", "Scope Table", "Catalog Table",
-  "Deployment Status", "Detail Deployment", "IOMS Status",
-];
-const KEY = "Site ID Tenant";
 const IDS = ["Project ID", "PID Reference", "Old Site ID", "Site ID Tenant"];
 const OPS = ["Semua", "Telkomsel", "Telkom", "Indosat", "Operator lain"];
-const DATE_COLS = ["WO Release Date"];
-const AB = "ABC";
 const SZ = 8;
 
-const LBL: Record<Origin, [string, string]> = {
-  lama: ["Data lama", "b-lama"],
-  baru: ["Baru", "b-baru"],
-  edit: ["Diedit manual", "b-edit"],
-};
-
-const MONTHS = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
+const MONTHS = [
+  "Januari",
+  "Februari",
+  "Maret",
+  "April",
+  "Mei",
+  "Juni",
+  "Juli",
+  "Agustus",
+  "September",
+  "Oktober",
+  "November",
+  "Desember",
+];
 const WD = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"];
 
 const p2 = (n: number) => String(n).padStart(2, "0");
-const isDate = (col: string) => DATE_COLS.indexOf(col) > -1;
 function fmtD(i: string) {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(i || "");
   return m ? `${m[3]}/${m[2]}/${m[1]}` : i || "";
@@ -43,52 +40,68 @@ function todayIso() {
   return `${t.getFullYear()}-${p2(t.getMonth() + 1)}-${p2(t.getDate())}`;
 }
 
-function makeRow(op: string, code: string, i: number): Row {
-  const v: Record<string, string> = {};
-  COLS.forEach((c) => (v[c] = "Contoh " + AB[i % 3]));
-  v["Customer Table"] = op;
-  v["WO Release Date"] = "2025-01-" + p2(1 + ((i * 3) % 28));
-  v["Site ID Tenant"] = "CONTOH-" + code;
-  v["Project ID"] = "PID-CONTOH-" + code;
-  v["Old Site ID"] = "OLD-CONTOH-" + code;
-  v["Site Name Tenant"] = "Site contoh " + code;
-  return { v, o: "lama" };
-}
-
-function initialRows(): Row[] {
-  const rows: Row[] = [];
-  for (let i = 1; i <= 8; i++) rows.push(makeRow("Telkomsel", "W-0" + i, i));
-  [["Telkom", "T"], ["Indosat", "I"], ["Operator lain", "L"]].forEach((o) => {
-    for (let j = 1; j <= 3; j++) rows.push(makeRow(o[0], o[1] + "-0" + j, j));
-  });
-  return rows;
-}
-
 type Cal = { y: number; m: number; a: { top: number; bottom: number; left: number } };
 
 export default function WorkOrderPage() {
   const router = useRouter();
-  const [rows, setRows] = useState<Row[]>(initialRows);
+  const [writable, setWritable] = useState(false);
+  const [allRows, setAllRows] = useState<Row[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadErr, setLoadErr] = useState("");
+
   const [by, setBy] = useState("Site ID Tenant");
   const [q, setQ] = useState("");
   const [op, setOp] = useState("Semua");
   const [pg, setPg] = useState(0);
 
-  const [editKey, setEditKey] = useState<string | null>(null);
+  const [editing, setEditing] = useState<Row | null>(null);
   const [form, setForm] = useState<Record<string, string>>({});
   const [changes, setChanges] = useState<[string, string, string][] | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saveErr, setSaveErr] = useState("");
+
   const [cal, setCal] = useState<Cal | null>(null);
   const calRef = useRef<HTMLDivElement>(null);
   const [toastMsg, setToastMsg] = useState("");
   const [toastOn, setToastOn] = useState(false);
 
-  const editing = rows.find((r) => r.v[KEY] === editKey) ?? null;
+  useEffect(() => {
+    setWritable(canWrite(getUser()?.role));
+  }, []);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setLoadErr("");
+    try {
+      const res = await api.get<Paged<WorkOrder>>(
+        "/data-workorder" + qs({ page: 1, limit: 10000 })
+      );
+      const list = Array.isArray(res) ? res : res.data ?? [];
+      setAllRows(list.map((r) => toRow(WO_COLS, r as unknown as Record<string, any>)));
+    } catch (e) {
+      setLoadErr(e instanceof ApiError ? e.message : "Gagal memuat data Work Order.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
 
   function list(o: string) {
     const kw = q.trim().toLowerCase();
-    return rows.filter((r) => {
-      if (o !== "Semua" && r.v["Customer Table"] !== o) return false;
-      if (kw && String(r.v[by]).toLowerCase().indexOf(kw) < 0) return false;
+    return allRows.filter((r) => {
+      if (o !== "Semua") {
+        const cust = (r.v["Customer Table"] ?? "").toLowerCase();
+        if (o === "Operator lain") {
+          if (["telkomsel", "telkom", "indosat"].includes(cust)) return false;
+        } else if (cust !== o.toLowerCase()) {
+          return false;
+        }
+      }
+      if (kw && String(r.v[by] ?? "").toLowerCase().indexOf(kw) < 0) return false;
       return true;
     });
   }
@@ -104,34 +117,31 @@ export default function WorkOrderPage() {
     setTimeout(() => setToastOn(false), 2800);
   }
 
-  function openDrawer(key: string) {
-    const r = rows.find((x) => x.v[KEY] === key);
-    if (!r) return;
+  function openDrawer(r: Row) {
+    setEditing(r);
     setForm({ ...r.v });
     setChanges(null);
+    setConfirmDelete(false);
+    setSaveErr("");
     setCal(null);
-    setEditKey(key);
   }
 
   function closeDrawer() {
-    setEditKey(null);
+    setEditing(null);
     setChanges(null);
+    setConfirmDelete(false);
+    setSaveErr("");
     setCal(null);
   }
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        setEditKey(null);
-        setChanges(null);
-        setCal(null);
-      }
+      if (e.key === "Escape") closeDrawer();
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, []);
 
-  /* tutup kalender saat klik di luar */
   useEffect(() => {
     if (!cal) return;
     const onClick = (e: MouseEvent) => {
@@ -143,7 +153,6 @@ export default function WorkOrderPage() {
     return () => document.removeEventListener("click", onClick);
   }, [cal]);
 
-  /* posisi kalender */
   useEffect(() => {
     const c = calRef.current;
     if (!cal || !c) return;
@@ -156,6 +165,7 @@ export default function WorkOrderPage() {
   }, [cal?.a]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function openCal(el: HTMLElement) {
+    if (!writable) return;
     const box = el.closest(".dp") as HTMLElement;
     const r = box.getBoundingClientRect();
     const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(form["WO Release Date"] || "");
@@ -176,41 +186,85 @@ export default function WorkOrderPage() {
     if (!cal) return;
     let m = cal.m + n;
     let y = cal.y;
-    if (m < 0) { m = 11; y--; }
-    if (m > 11) { m = 0; y++; }
+    if (m < 0) {
+      m = 11;
+      y--;
+    }
+    if (m > 11) {
+      m = 0;
+      y++;
+    }
     setCal({ ...cal, m, y });
   }
 
   function onSave() {
     if (!editing) return;
     const ch: [string, string, string][] = [];
-    COLS.forEach((col) => {
-      if (col !== KEY && form[col] !== editing.v[col]) ch.push([col, editing.v[col], form[col]]);
+    WO_COLS.forEach((col) => {
+      if (col.label !== WO_KEY && form[col.label] !== editing.v[col.label]) {
+        ch.push([col.label, editing.v[col.label], form[col.label]]);
+      }
     });
     if (!ch.length) {
       toast("Tidak ada perubahan");
       return;
     }
+    setSaveErr("");
     setChanges(ch);
     setCal(null);
   }
 
-  function onConfirm() {
+  async function onConfirm() {
     if (!editing || !changes) return;
-    const n = changes.length;
-    setRows((prev) =>
-      prev.map((r) => {
-        if (r.v[KEY] !== editing.v[KEY]) return r;
-        const v = { ...r.v };
-        changes.forEach((x) => (v[x[0]] = x[2]));
-        return { v, o: "edit" };
-      })
-    );
-    closeDrawer();
-    toast("Berhasil: " + n + " kolom diperbarui");
+    setSaving(true);
+    setSaveErr("");
+    try {
+      const only = changes.map((x) => x[0]);
+      await api.put(`/data-workorder/${editing.id}`, toPayload(WO_COLS, form, only));
+      const n = changes.length;
+      closeDrawer();
+      toast(`Berhasil: ${n} kolom diperbarui`);
+      load();
+    } catch (e) {
+      setSaveErr(e instanceof ApiError ? e.message : "Gagal menyimpan perubahan.");
+    } finally {
+      setSaving(false);
+    }
   }
 
-  const open = editKey !== null;
+  async function onConfirmDelete() {
+    if (!editing) return;
+    setSaving(true);
+    setSaveErr("");
+    try {
+      await api.del(`/data-workorder/${editing.id}`);
+      const keyVal = editing.v[WO_KEY] || `ID #${editing.id}`;
+      closeDrawer();
+      toast(`Data ${keyVal} berhasil dihapus`);
+      load();
+    } catch (e) {
+      setSaveErr(e instanceof ApiError ? e.message : "Gagal menghapus data.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function onDownload() {
+    const head = WO_COLS.map((c) => c.label);
+    const lines = l.map((r) => WO_COLS.map((c) => r.v[c.label]));
+    const csv = [head, ...lines]
+      .map((row) => row.map((x) => `"${String(x).replace(/"/g, '""')}"`).join(","))
+      .join("\n");
+    const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "data-work-order.csv";
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  const open = editing !== null;
 
   function renderCal() {
     if (!cal) return null;
@@ -235,22 +289,59 @@ export default function WorkOrderPage() {
         style={{ top: cal.a.bottom + 6, left: cal.a.left }}
       >
         <div className="ch">
-          <button type="button" className="cn" aria-label="Bulan sebelumnya" onClick={() => shiftMonth(-1)}>‹</button>
-          <select aria-label="Bulan" value={m} onChange={(e) => setCal({ ...cal, m: +e.target.value })}>
-            {MONTHS.map((x, i) => <option key={x} value={i}>{x}</option>)}
+          <button
+            type="button"
+            className="cn"
+            aria-label="Bulan sebelumnya"
+            onClick={() => shiftMonth(-1)}
+          >
+            ‹
+          </button>
+          <select
+            aria-label="Bulan"
+            value={m}
+            onChange={(e) => setCal({ ...cal, m: +e.target.value })}
+          >
+            {MONTHS.map((x, i) => (
+              <option key={x} value={i}>
+                {x}
+              </option>
+            ))}
           </select>
-          <select aria-label="Tahun" value={y} onChange={(e) => setCal({ ...cal, y: +e.target.value })}>
-            {years.map((yy) => <option key={yy}>{yy}</option>)}
+          <select
+            aria-label="Tahun"
+            value={y}
+            onChange={(e) => setCal({ ...cal, y: +e.target.value })}
+          >
+            {years.map((yy) => (
+              <option key={yy}>{yy}</option>
+            ))}
           </select>
-          <button type="button" className="cn" aria-label="Bulan berikutnya" onClick={() => shiftMonth(1)}>›</button>
+          <button
+            type="button"
+            className="cn"
+            aria-label="Bulan berikutnya"
+            onClick={() => shiftMonth(1)}
+          >
+            ›
+          </button>
         </div>
-        <div className="cw">{WD.map((x) => <span key={x}>{x}</span>)}</div>
+        <div className="cw">
+          {WD.map((x) => (
+            <span key={x}>{x}</span>
+          ))}
+        </div>
         <div className="cg">
           {cells.map(({ d, iso }) => (
             <button
               key={iso}
               type="button"
-              className={"cd" + (d.getMonth() !== m ? " out" : "") + (iso === sel ? " sel" : "") + (iso === ti ? " today" : "")}
+              className={
+                "cd" +
+                (d.getMonth() !== m ? " out" : "") +
+                (iso === sel ? " sel" : "") +
+                (iso === ti ? " today" : "")
+              }
               aria-label={`${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`}
               onClick={() => setDate(iso)}
             >
@@ -259,8 +350,12 @@ export default function WorkOrderPage() {
           ))}
         </div>
         <div className="cf">
-          <button type="button" className="btn sm" onClick={() => setDate("")}>Hapus</button>
-          <button type="button" className="btn sm" onClick={() => setDate(todayIso())}>Hari ini</button>
+          <button type="button" className="btn sm" onClick={() => setDate("")}>
+            Hapus
+          </button>
+          <button type="button" className="btn sm" onClick={() => setDate(todayIso())}>
+            Hari ini
+          </button>
         </div>
       </div>
     );
@@ -285,12 +380,6 @@ export default function WorkOrderPage() {
                   operator untuk melihat datanya.
                 </p>
               </div>
-              <span
-                className="tag"
-                title="Data contoh — bukan data real. Daftar operator belum diketahui, ini placeholder."
-              >
-                Data contoh
-              </span>
             </div>
 
             <div className="bar">
@@ -303,7 +392,9 @@ export default function WorkOrderPage() {
                 }}
               >
                 {IDS.map((x) => (
-                  <option key={x} value={x}>Cari: {x}</option>
+                  <option key={x} value={x}>
+                    Cari: {x}
+                  </option>
                 ))}
               </select>
               <input
@@ -317,15 +408,14 @@ export default function WorkOrderPage() {
                 }}
               />
               <span className="grow" />
-              <button
-                className="btn dl"
-                onClick={() => toast("Simulasi: data sesuai filter akan diunduh. Format file belum ditentukan.")}
-              >
+              <button className="btn dl" onClick={onDownload}>
                 Download
               </button>
-              <button className="btn p" onClick={() => router.push("/upload-work-order")}>
-                Upload Work Order
-              </button>
+              {writable && (
+                <button className="btn p" onClick={() => router.push("/upload-work-order")}>
+                  Upload Work Order
+                </button>
+              )}
             </div>
 
             <div className="chips" role="group" aria-label="Filter operator (Customer Table)">
@@ -345,35 +435,53 @@ export default function WorkOrderPage() {
               ))}
             </div>
 
-            <div className="tw">
+            {loadErr && (
+              <div className="alert err" role="alert" style={{ marginTop: 16 }}>
+                <svg className="i" viewBox="0 0 24 24" aria-hidden="true">
+                  <circle cx="12" cy="12" r="9" />
+                  <path d="M12 7v6M12 16.5h.01" />
+                </svg>
+                <span>{loadErr}</span>
+                <button className="btn" onClick={load}>
+                  Coba lagi
+                </button>
+              </div>
+            )}
+
+            <div className="tw" style={{ opacity: loading && slice.length ? 0.6 : 1 }}>
               <table>
                 <thead>
                   <tr>
-                    <th className="stc">Asal data</th>
-                    {COLS.map((col) => (
-                      <th key={col}>{col}</th>
+                    {WO_COLS.map((col) => (
+                      <th key={col.label}>{col.label}</th>
                     ))}
                   </tr>
                 </thead>
                 <tbody>
                   {slice.map((r) => (
                     <tr
-                      key={r.v[KEY]}
+                      key={r.id}
                       className="c"
                       tabIndex={0}
-                      onClick={() => openDrawer(r.v[KEY])}
+                      onClick={() => openDrawer(r)}
                       onKeyDown={(e) => {
-                        if (e.key === "Enter") openDrawer(r.v[KEY]);
+                        if (e.key === "Enter") openDrawer(r);
                       }}
                     >
-                      <td className="stc">
-                        <span className={"badge " + LBL[r.o][1]}>{LBL[r.o][0]}</span>
-                      </td>
-                      {COLS.map((col) => {
-                        const v = r.v[col];
+                      {WO_COLS.map((col) => {
+                        const v = r.v[col.label];
                         return (
-                          <td key={col} className={col === KEY ? "id" : undefined}>
-                            {v === "" ? <span className="ph">—</span> : isDate(col) ? fmtD(v) : v}
+                          <td
+                            key={col.label}
+                            className={col.label === WO_KEY ? "id" : undefined}
+                          >
+                            {v === "" ? (
+                              <span className="ph">—</span>
+                            ) : col.kind === "date" ? (
+                              fmtD(v)
+                            ) : (
+                              v
+                            )}
                           </td>
                         );
                       })}
@@ -383,7 +491,10 @@ export default function WorkOrderPage() {
               </table>
             </div>
 
-            {l.length === 0 && (
+            {loading && slice.length === 0 && !loadErr && (
+              <div className="empty">Memuat data…</div>
+            )}
+            {!loading && !loadErr && l.length === 0 && (
               <div className="empty">
                 Tidak ada data yang cocok. Ubah kata kunci atau pilih operator lain.
               </div>
@@ -392,7 +503,7 @@ export default function WorkOrderPage() {
             <div className="pg">
               <span>
                 {l.length
-                  ? `Menampilkan ${page * SZ + 1}–${page * SZ + slice.length} dari ${l.length} data contoh`
+                  ? `Menampilkan ${page * SZ + 1}–${page * SZ + slice.length} dari ${l.length} data`
                   : "0 data"}
               </span>
               <span>
@@ -417,64 +528,141 @@ export default function WorkOrderPage() {
           <h2>Detail data Work Order</h2>
           <p className="ph" style={{ margin: 0 }}>
             {editing
-              ? `Record: ${KEY} = ${editing.v[KEY]}. Hanya kolom yang Anda ubah yang akan diperbarui.`
+              ? `Record: ${WO_KEY} = ${editing.v[WO_KEY] || `#${editing.id}`}.` +
+                (writable ? " Hanya kolom yang Anda ubah yang akan diperbarui." : "")
               : ""}
           </p>
 
-          {editing && !changes && (
+          {saveErr && (
+            <div className="alert err" role="alert" style={{ margin: "14px 0 0" }}>
+              <svg className="i" viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="9" />
+                <path d="M12 7v6M12 16.5h.01" />
+              </svg>
+              <span>{saveErr}</span>
+            </div>
+          )}
+
+          {editing && !changes && !confirmDelete && (
             <>
               <div>
-                {COLS.map((col, k) => (
-                  <div key={col}>
-                    <label htmlFor={"fd" + k}>
-                      {col}
-                      {col === KEY ? " (kunci data, tidak dapat diubah)" : ""}
-                    </label>
-                    {isDate(col) ? (
-                      <div className="dp">
+                {WO_COLS.map((col, k) => {
+                  const isKey = col.label === WO_KEY;
+                  const val = form[col.label] ?? "";
+                  const options = col.kind === "enum" ? enumLabels(col.enumType!) : [];
+                  return (
+                    <div key={col.label}>
+                      <label htmlFor={"fd" + k}>
+                        {col.label}
+                        {isKey ? " (kunci data, tidak dapat diubah)" : ""}
+                      </label>
+                      {col.kind === "date" ? (
+                        <div className="dp">
+                          <input
+                            id={"fd" + k}
+                            className="dpi"
+                            readOnly
+                            placeholder="Pilih tanggal"
+                            value={fmtD(val)}
+                            aria-haspopup="dialog"
+                            aria-expanded={cal !== null}
+                            onClick={(e) => openCal(e.currentTarget)}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter" || e.key === " ") {
+                                e.preventDefault();
+                                openCal(e.currentTarget);
+                              }
+                            }}
+                          />
+                          {writable && (
+                            <button
+                              type="button"
+                              className="dpb"
+                              aria-label="Buka kalender"
+                              onClick={(e) => openCal(e.currentTarget)}
+                            >
+                              <svg className="i" viewBox="0 0 24 24" aria-hidden="true">
+                                <rect x="3" y="5" width="18" height="16" rx="2" />
+                                <path d="M16 3v4M8 3v4M3 10h18" />
+                              </svg>
+                            </button>
+                          )}
+                        </div>
+                      ) : col.kind === "enum" ? (
+                        <select
+                          id={"fd" + k}
+                          value={val}
+                          disabled={!writable}
+                          onChange={(e) => setForm({ ...form, [col.label]: e.target.value })}
+                        >
+                          <option value="">—</option>
+                          {val && !options.includes(val) && <option value={val}>{val}</option>}
+                          {options.map((o) => (
+                            <option key={o} value={o}>
+                              {o}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
                         <input
                           id={"fd" + k}
-                          className="dpi"
-                          readOnly
-                          placeholder="Pilih tanggal"
-                          value={fmtD(form[col] ?? "")}
-                          aria-haspopup="dialog"
-                          onClick={(e) => (cal ? setCal(null) : openCal(e.currentTarget))}
-                          onKeyDown={(e) => {
-                            if (e.key === "Enter" || e.key === " " || e.key === "ArrowDown") {
-                              e.preventDefault();
-                              openCal(e.currentTarget);
-                            }
-                          }}
+                          value={val}
+                          readOnly={isKey || !writable}
+                          onChange={(e) => setForm({ ...form, [col.label]: e.target.value })}
                         />
-                        <button
-                          type="button"
-                          className="dpb"
-                          aria-label={"Buka kalender " + col}
-                          onClick={(e) => (cal ? setCal(null) : openCal(e.currentTarget))}
-                        >
-                          <svg className="i" viewBox="0 0 24 24" aria-hidden="true">
-                            <rect x="3" y="5" width="18" height="16" rx="2" />
-                            <path d="M3 10h18M8 3v4M16 3v4" />
-                          </svg>
-                        </button>
-                      </div>
-                    ) : (
-                      <input
-                        id={"fd" + k}
-                        value={form[col] ?? ""}
-                        readOnly={col === KEY}
-                        onChange={(e) => setForm({ ...form, [col]: e.target.value })}
-                      />
-                    )}
-                  </div>
-                ))}
+                      )}
+                    </div>
+                  );
+                })}
               </div>
               <div className="row">
-                <button className="btn p" onClick={onSave}>Simpan perubahan</button>
-                <button className="btn" onClick={closeDrawer}>Batal</button>
+                {writable && (
+                  <button className="btn p" onClick={onSave}>
+                    Simpan perubahan
+                  </button>
+                )}
+                <button className="btn" onClick={closeDrawer}>
+                  {writable ? "Batal" : "Tutup"}
+                </button>
+                {writable && (
+                  <button
+                    className="btn"
+                    style={{ marginLeft: "auto", color: "#ef4444" }}
+                    onClick={() => {
+                      setSaveErr("");
+                      setConfirmDelete(true);
+                    }}
+                  >
+                    Hapus
+                  </button>
+                )}
               </div>
             </>
+          )}
+
+          {editing && confirmDelete && (
+            <div>
+              <h2 style={{ fontSize: 15, margin: "16px 0 0" }}>Konfirmasi hapus data</h2>
+              <p className="ph" style={{ margin: "6px 0 0" }}>
+                Yakin ingin menghapus record{" "}
+                <strong style={{ color: "var(--ink)" }}>
+                  {WO_KEY} = {editing.v[WO_KEY] || `#${editing.id}`}
+                </strong>{" "}
+                secara permanen dari database?
+              </p>
+              <div className="row">
+                <button className="btn p" onClick={onConfirmDelete} disabled={saving}>
+                  {saving ? "Menghapus…" : "Ya, hapus data"}
+                </button>
+                <button
+                  className="btn"
+                  onClick={() => setConfirmDelete(false)}
+                  disabled={saving}
+                >
+                  Batal
+                </button>
+              </div>
+            </div>
           )}
 
           {editing && changes && (
@@ -483,7 +671,7 @@ export default function WorkOrderPage() {
               <p className="ph" style={{ margin: "4px 0 0" }}>
                 Record:{" "}
                 <strong style={{ color: "var(--ink)" }}>
-                  {KEY} = {editing.v[KEY]}
+                  {WO_KEY} = {editing.v[WO_KEY] || `#${editing.id}`}
                 </strong>
                 . Kolom lain tidak berubah.
               </p>
@@ -499,17 +687,21 @@ export default function WorkOrderPage() {
                   {changes.map((x) => (
                     <tr key={x[0]}>
                       <td>{x[0]}</td>
-                      <td>{x[1] === "" ? "—" : isDate(x[0]) ? fmtD(x[1]) : x[1]}</td>
+                      <td>{x[1] === "" ? "—" : x[1]}</td>
                       <td>
-                        <strong>{x[2] === "" ? "(kosong)" : isDate(x[0]) ? fmtD(x[2]) : x[2]}</strong>
+                        <strong>{x[2] === "" ? "(kosong)" : x[2]}</strong>
                       </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
               <div className="row">
-                <button className="btn p" onClick={onConfirm}>Konfirmasi dan simpan</button>
-                <button className="btn" onClick={() => setChanges(null)}>Kembali</button>
+                <button className="btn p" onClick={onConfirm} disabled={saving}>
+                  {saving ? "Menyimpan…" : "Konfirmasi dan simpan"}
+                </button>
+                <button className="btn" onClick={() => setChanges(null)} disabled={saving}>
+                  Kembali
+                </button>
               </div>
             </div>
           )}

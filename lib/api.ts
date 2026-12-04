@@ -80,9 +80,16 @@ export const api = {
       body: body === undefined ? undefined : JSON.stringify(body),
     }),
   del: <T>(path: string) => request<T>(path, { method: "DELETE" }),
-  upload: <T>(path: string, file: File) => {
+  upload: <T>(path: string, file: File, extra?: Record<string, string>) => {
     const fd = new FormData();
     fd.append("file", file);
+    if (extra) {
+      Object.entries(extra).forEach(([k, v]) => {
+        if (v !== undefined && v !== null && v !== "") {
+          fd.append(k, v);
+        }
+      });
+    }
     return request<T>(path, { method: "POST", body: fd });
   },
 };
