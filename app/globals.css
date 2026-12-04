@@ -1,8 +1,19 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #f4f6f8;
+  --foreground: #1f2937;
+
+  /* Warna utama prototype */
+  --primary: #d3232a;
+  --primary-hover: #b91c22;
+  --primary-light: #fcebec;
+
+  /* Warna pendukung */
+  --surface: #ffffff;
+  --border: #e0e5eb;
+  --muted: #64748b;
 }
 
 @theme inline {
@@ -12,15 +23,490 @@
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  min-height: 100%;
 }
 
 body {
+  margin: 0;
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-geist-sans), Arial, sans-serif;
+}
+
+.theme-shell {
+  background: var(--background);
+  color: var(--foreground);
+}
+
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --background: #141516;
+  --foreground: #e5e7eb;
+  --primary: #d3232a;
+  --primary-hover: #b91c22;
+  --primary-light: #292b2e;
+  --surface: #1c1d1f;
+  --border: #2f3236;
+  --muted: #a3aab4;
+}
+
+.theme-shell.dark {
+  background: #141516;
+  color: #e5e7eb;
+}
+
+.theme-shell.dark aside,
+.theme-shell.dark header {
+  background: #1c1d1f;
+  border-color: #2f3236;
+  color: #e5e7eb;
+}
+
+.theme-shell.dark [class~="bg-white"] {
+  background-color: #1c1d1f;
+  color: #e5e7eb;
+}
+
+.theme-shell.dark main {
+  color: #e5e7eb;
+}
+
+.theme-shell.dark section {
+  background: #1c1d1f;
+  border-color: #2f3236;
+}
+
+.theme-shell.dark thead {
+  background: #242629;
+  color: #cbd0d7;
+}
+
+.theme-shell.dark tbody tr:hover {
+  background: #25272a;
+}
+
+.theme-shell.dark input,
+.theme-shell.dark select,
+.theme-shell.dark textarea {
+  background: #1c1d1f;
+  color: #e5e7eb;
+  border-color: #36393f;
+}
+
+.theme-shell.dark input::placeholder {
+  color: #8b929c;
+}
+
+/* (dihapus) aturan warna paksa untuk h1, h2, td, th, span, label, p
+   karena menimpa warna badge, banner amber, dll. Warna sekarang
+   diwarisi dari .theme-shell.dark main. */
+
+.theme-shell.dark [class~="bg-amber-50"] {
+  background-color: #382d14;
+}
+
+.theme-shell.dark [class~="bg-amber-100"] {
+  background-color: #493716;
+}
+
+.theme-shell.dark [class~="border-amber-200"],
+.theme-shell.dark [class~="border-amber-300"] {
+  border-color: #8b641b;
+}
+
+.theme-shell.dark [class~="text-amber-900"],
+.theme-shell.dark [class~="text-amber-800"] {
+  color: #f5bd4f;
+}
+
+.theme-shell.dark [class~="hover:bg-amber-100"]:hover {
+  background-color: #5a431a;
+}
+
+.theme-shell.dark [class~="bg-gray-100"] {
+  background-color: #292b2e;
+}
+
+.theme-shell.dark [class~="text-gray-700"] {
+  color: #cbd0d7;
+}
+
+.theme-shell.dark [class~="bg-blue-100"] {
+  background-color: #142f4d;
+}
+
+.theme-shell.dark [class~="text-blue-700"] {
+  color: #78b4ff;
+}
+
+.theme-shell.dark [class*="border-[#"] {
+  border-color: #2f3236;
+}
+
+.theme-shell.dark [class*="bg-[#fcebec]"],
+.theme-shell.dark [class*="bg-[#fff1f2]"],
+.theme-shell.dark [class*="bg-[#fff5f5]"] {
+  background-color: #25272a;
+}
+
+.theme-shell.dark [class*="text-[#991b1b]"],
+.theme-shell.dark [class*="text-[#b91c22]"] {
+  color: #a3aab4;
+}
+
+.theme-shell.dark h1[class*="text-[#991b1b]"],
+.theme-shell.dark h2[class*="text-[#991b1b]"] {
+  color: #f3f4f6;
+}
+
+.theme-shell.dark [class*="text-[#d3232a]"] {
+  color: #ef4444;
+}
+
+.theme-shell.dark [class*="bg-[#d3232a]"] {
+  background-color: #d3232a;
+}
+
+.theme-shell.dark [class*="hover:bg-[#b91c22]"]:hover {
+  background-color: #b91c22;
+}
+
+.theme-shell.dark [class~="bg-red-50"] {
+  background-color: #25272a;
+}
+
+.theme-shell.dark [class~="text-red-600"] {
+  color: #ef4444;
+}
+
+.theme-shell.dark [class~="border-red-200"] {
+  border-color: #2f3236;
+}
+
+.theme-shell.dark [class~="text-red-700"] {
+  color: #e5e7eb;
+}
+
+.theme-shell.dark aside {
+  box-shadow: 1px 0 0 #2f3236;
+}
+
+.theme-shell.dark nav a {
+  color: #cbd0d7;
+}
+
+.theme-shell.dark nav a[class*="text-[#d3232a]"],
+.theme-shell.dark nav [class*="text-[#d3232a]"] {
+  color: #ef4444;
+}
+
+.theme-shell.dark aside button {
+  border-color: #2f3236;
+  color: #e5e7eb;
+  background-color: #1c1d1f;
+}
+
+.theme-shell.dark aside button:hover {
+  background-color: #25272a;
+  color: #ffffff;
+}
+
+.theme-shell:not(.dark) [class*="text-[#991b1b]"],
+.theme-shell:not(.dark) [class*="text-[#b91c22]"] {
+  color: #334155;
+}
+
+.theme-shell:not(.dark) [class*="text-[#d3232a]"],
+.theme-shell:not(.dark) [class~="text-red-600"] {
+  color: #d3232a;
+}
+
+.theme-shell:not(.dark) [class~="bg-red-50"] {
+  background-color: #f1f3f5;
+}
+
+.theme-shell:not(.dark) [class*="bg-[#d3232a]"] {
+  background-color: #d3232a;
+}
+
+.theme-shell:not(.dark) nav a[class*="text-[#d3232a]"] {
+  background-color: #fcebec;
+}
+
+.theme-shell:not(.dark) nav a[href="/upload"] {
+  color: #d3232a;
+  background-color: transparent;
+}
+
+.theme-shell.dark nav a[href="/upload"] {
+  color: #ef4444;
+  background-color: transparent;
+}
+
+.theme-shell:not(.dark) [class*="border-[#fecaca]"] {
+  border-color: #e0e5eb;
+}
+
+.theme-shell:not(.dark) [class*="bg-[#fcebec]"],
+.theme-shell:not(.dark) [class*="bg-[#fff1f2]"],
+.theme-shell:not(.dark) [class*="bg-[#fff5f5]"] {
+  background-color: #f1f3f5;
+}
+
+.theme-shell:not(.dark) [class*="hover:bg-[#fecaca]"]:hover,
+.theme-shell:not(.dark) [class*="hover:bg-[#fcebec]"]:hover {
+  background-color: #e5e7eb;
+}
+
+.theme-shell:not(.dark) [class*="hover:bg-[#b91c22]"]:hover {
+  background-color: #b91c22;
+}
+
+.theme-shell:not(.dark) [class*="focus:border-[#d3232a]"]:focus {
+  border-color: #d3232a;
+}
+
+.theme-shell:not(.dark) [class~="border-red-200"] {
+  border-color: #fde68a;
+}
+
+.theme-shell:not(.dark) [class~="text-red-700"],
+.theme-shell:not(.dark) [class~="text-red-600"] {
+  color: #92400e;
+}
+
+/* (dihapus) button, input, select, textarea { font: inherit; }
+   Tailwind preflight sudah mengatur ini. Aturan tanpa layer
+   membuat text-[13px] dan font-semibold tidak berlaku. */
+
+button {
+  cursor: pointer;
+}
+
+::selection {
+  background: #fecaca;
+  color: #991b1b;
+}
+
+
+/* Perbaikan tampilan Data Work Order mode gelap */
+.theme-shell.dark main h1 {
+  color: #f3f4f6 !important;
+}
+
+.theme-shell.dark main [class*="bg-slate-100"] {
+  background-color: #292b2e !important;
+}
+
+.theme-shell.dark main [class*="text-slate-600"],
+.theme-shell.dark main [class*="text-slate-700"] {
+  color: #cbd0d7 !important;
+}
+
+/* (dihapus) aturan warna paksa untuk tombol di main (menimpa tombol amber) */
+
+
+/* =========================================
+   PROTOTYPE MONITORING ORDER - DARK GLASS UI
+   ========================================= */
+
+/* Selector ditambah .theme-shell.dark agar variabel selalu terbaca,
+   baik dark mode lewat data-theme maupun lewat class .dark */
+html[data-theme="dark"],
+.theme-shell.dark {
+  --bg: #0e1013;
+
+  --aura:
+    radial-gradient(620px 460px at 90% -4%, rgba(236, 74, 80, .30), transparent 62%),
+    radial-gradient(700px 520px at -4% 100%, rgba(70, 104, 190, .28), transparent 62%),
+    radial-gradient(520px 380px at 55% 55%, rgba(255, 255, 255, .04), transparent 70%);
+
+  --glass: linear-gradient(
+    135deg,
+    rgba(44, 50, 62, .64),
+    rgba(24, 27, 34, .5)
+  );
+
+  --glass2: rgba(26, 29, 36, .92);
+  --gb: rgba(255, 255, 255, .11);
+  --gi: inset 0 1px 0 rgba(255, 255, 255, .13);
+  --refl: rgba(255, 255, 255, .07);
+
+  --surface: #1a1d22;
+  --surface2: #232730;
+  --rowh: #262228;
+
+  --ink: #eceef0;
+  --mute: #9fa4ac;
+
+  --line: #2b2f36;
+  --line2: #40444c;
+
+  --brand: #dc343b;
+  --brand-h: #e8474d;
+  --brand-t: rgba(236, 74, 80, .16);
+  --brand-x: #ff8286;
+
+  --th: #2a2e37;
+  --th-ink: #eceef0;
+  --th-line: rgba(255, 255, 255, .08);
+
+  --sh:
+    0 14px 36px rgba(0, 0, 0, .4),
+    0 2px 6px rgba(0, 0, 0, .3);
+}
+
+/* Background gradasi */
+.theme-shell.dark {
+  background-color: var(--bg) !important;
+  background-image: var(--aura) !important;
+  background-attachment: fixed;
+  color: var(--ink);
+}
+
+/* Efek glassmorphism */
+.theme-shell.dark .glass {
+  position: relative;
+  isolation: isolate;
+  background: var(--glass) !important;
+  border: 1px solid var(--gb) !important;
+
+  -webkit-backdrop-filter: blur(22px) saturate(1.6);
+  backdrop-filter: blur(22px) saturate(1.6);
+
+  box-shadow: var(--sh), var(--gi);
+}
+
+.theme-shell.dark .glass::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+
+  background: linear-gradient(
+    118deg,
+    var(--refl),
+    transparent 36%
+  );
+}
+
+/* Card dan header */
+.theme-shell.dark .card.glass {
+  border-radius: 20px;
+  overflow: hidden;
+}
+
+.theme-shell.dark .top.glass {
+  height: 48px;
+  padding: 0 20px;
+  border-radius: 16px;
+  margin-bottom: 14px;
+}
+
+/* Judul card dengan aksen merah */
+.theme-shell.dark .ttl {
+  background: linear-gradient(
+    90deg,
+    var(--brand-t),
+    transparent 55%
+  );
+  border-bottom: 1px solid var(--line);
+}
+
+/* Header tabel */
+.theme-shell.dark main th {
+  background: var(--th);
+  color: var(--th-ink);
+  border-bottom: 2px solid var(--brand);
+  border-right: 1px solid var(--th-line);
+}
+
+/* Isi tabel */
+.theme-shell.dark main td {
+  background: var(--surface);
+  color: var(--ink);
+  border-bottom: 1px solid var(--line);
+  border-right: 1px solid var(--line);
+}
+
+.theme-shell.dark main tbody tr:hover td {
+  background: var(--rowh) !important;
+}
+
+/* Tombol utama merah gradasi */
+.theme-shell.dark main .btn.p {
+  background: linear-gradient(
+    180deg,
+    var(--brand),
+    var(--brand-h)
+  ) !important;
+
+  color: #fff !important;
+  border-color: var(--brand-h) !important;
+
+  box-shadow:
+    0 4px 14px rgba(211, 35, 42, .28),
+    inset 0 1px 0 rgba(255, 255, 255, .22);
+
+  transition:
+    background-color .15s,
+    transform .1s,
+    box-shadow .15s,
+    filter .15s;
+}
+
+.theme-shell.dark main .btn.p:hover {
+  filter: brightness(1.07);
+}
+
+.theme-shell.dark main .btn.p:active {
+  transform: translateY(1px);
+}
+
+/* Tombol biasa */
+.theme-shell.dark main .btn:not(.p) {
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line2);
+  border-radius: 12px;
+}
+
+.theme-shell.dark main .btn:not(.p):hover {
+  background: var(--surface2);
+}
+
+/* Input dan dropdown */
+.theme-shell.dark main input,
+.theme-shell.dark main select {
+  background: var(--surface);
+  color: var(--ink);
+  border-color: var(--line2);
+}
+
+.theme-shell.dark main input:focus,
+.theme-shell.dark main select:focus {
+  outline: 2px solid var(--brand);
+  outline-offset: -1px;
+  border-color: var(--brand);
+}
+
+/* Transisi */
+.theme-shell.dark button,
+.theme-shell.dark input,
+.theme-shell.dark select,
+.theme-shell.dark .glass {
+  transition:
+    background-color .15s,
+    border-color .15s,
+    color .15s,
+    box-shadow .15s,
+    transform .15s;
 }

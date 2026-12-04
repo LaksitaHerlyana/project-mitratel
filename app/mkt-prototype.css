@@ -1,0 +1,148 @@
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap');
+
+/* Stylesheet halaman Monitoring MKT — disalin dari prototype HTML, di-scope ke .proto */
+.proto{--bg:#0e1013;--aura:radial-gradient(620px 460px at 90% -4%,rgba(236,74,80,.30),transparent 62%),radial-gradient(700px 520px at -4% 100%,rgba(70,104,190,.28),transparent 62%),radial-gradient(520px 380px at 55% 55%,rgba(255,255,255,.04),transparent 70%);--glass:linear-gradient(135deg,rgba(44,50,62,.64),rgba(24,27,34,.5));--glass2:rgba(26,29,36,.92);--gb:rgba(255,255,255,.11);--gi:inset 0 1px 0 rgba(255,255,255,.13);--refl:rgba(255,255,255,.07);--surface:#1a1d22;--surface2:#232730;--rowh:#262228;--ink:#eceef0;--mute:#9fa4ac;--line:#2b2f36;--line2:#40444c;--brand:#dc343b;--brand-h:#e8474d;--brand-t:rgba(236,74,80,.16);--brand-x:#ff8286;--th:#2a2e37;--th-ink:#eceef0;--th-line:rgba(255,255,255,.08);--ok:#62c98c;--ok-bg:#15301f;--wn:#e6b84d;--wn-bg:#332a10;--in:#78aef2;--in-bg:#15263d;--er:#ff938a;--er-bg:#3a1b19;--nu:#b3b7be;--nu-bg:#2a2d33;--sh:0 14px 36px rgba(0,0,0,.4),0 2px 6px rgba(0,0,0,.3);--nav-bg:linear-gradient(165deg,rgba(26,29,37,.86),rgba(12,14,18,.8));--nav-ink:#fff;--nav-mute:rgba(255,255,255,.7);--nav-hover:rgba(255,255,255,.08);--nav-act:linear-gradient(90deg,rgba(211,35,42,.38),rgba(211,35,42,.14));--nav-act-ink:#fff;--nav-line:rgba(255,255,255,.14);--nav-bd:rgba(255,255,255,.12);--nav-btn:rgba(255,255,255,.07);--nav-fx:radial-gradient(240px 200px at 0 100%,rgba(211,35,42,.28),transparent 70%),linear-gradient(118deg,rgba(255,255,255,.10),transparent 34%);color-scheme:dark;color:var(--ink);font:14px/1.5 "IBM Plex Sans","Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+.proto *{box-sizing:border-box}
+.proto :where(button,input,select){font:inherit;color:inherit}
+.theme-shell .proto.proto .i{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.theme-shell .proto.proto .glass{position:relative;isolation:isolate;background:var(--glass);border:1px solid var(--gb);-webkit-backdrop-filter:blur(22px) saturate(1.6);backdrop-filter:blur(22px) saturate(1.6);box-shadow:var(--sh),var(--gi)}
+.theme-shell .proto.proto .glass::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;pointer-events:none;background:linear-gradient(118deg,var(--refl),transparent 36%)}
+.theme-shell .proto.proto .top{display:flex;align-items:center;height:48px;padding:0 20px;border-radius:16px;margin-bottom:14px}
+.theme-shell .proto.proto .crumb{display:flex;gap:8px;align-items:center;color:var(--mute);font-size:13px}
+.theme-shell .proto.proto .crumb b{color:var(--ink);font-weight:600}
+.theme-shell .proto.proto .crumb .sep{opacity:.5}
+.theme-shell .proto.proto h1{font-size:20px;line-height:1.3;margin:0 0 4px;font-weight:600}
+.theme-shell .proto.proto .sub{color:var(--mute);margin:0 0 16px;max-width:66ch}
+.theme-shell .proto.proto .card{border-radius:20px;overflow:hidden}
+.theme-shell .proto.proto .tag{align-self:flex-start;font-size:12px;color:var(--nu);background:var(--nu-bg);padding:2px 10px;border-radius:99px;white-space:nowrap;font-weight:500}
+.theme-shell .proto.proto .note{display:flex;justify-content:space-between;gap:12px;align-items:center}
+.theme-shell .proto.proto .ttl{display:flex;justify-content:space-between;gap:16px;padding:18px 22px 14px;border-bottom:1px solid var(--line);background:linear-gradient(90deg,var(--brand-t),transparent 55%)}
+.theme-shell .proto.proto .ttl h1{font-size:17px;margin:0 0 2px}
+.theme-shell .proto.proto .ttl .sub{margin:0;font-size:13px}
+.theme-shell .proto.proto .bar{display:flex;flex-wrap:wrap;gap:8px;padding:12px 16px;border-bottom:1px solid var(--line);align-items:center}
+.theme-shell .proto.proto .bar input[type=search],.theme-shell .proto.proto .bar select{height:38px;padding:0 13px;border:1px solid var(--line2);border-radius:12px;background:var(--surface);min-width:0}
+.theme-shell .proto.proto .bar input[type=search]{flex:1 1 220px;max-width:320px}
+.theme-shell .proto.proto .grow{flex:1}
+.theme-shell .proto.proto .tw{overflow:auto;max-height:calc(100dvh - 400px);min-height:260px;background:var(--surface)}
+.theme-shell .proto.proto table{border-collapse:separate;border-spacing:0;min-width:100%;width:max-content}
+.theme-shell .proto.proto th{min-width:140px}
+.theme-shell .proto.proto th{position:sticky;top:0;z-index:2;background:var(--th);color:var(--th-ink);font-weight:600;font-size:12.5px;text-align:left;height:44px;padding:0 8px 0 16px;border-right:1px solid var(--th-line);border-bottom:2px solid var(--brand);white-space:nowrap}
+.theme-shell .proto.proto .th{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:110px}
+.theme-shell .proto.proto .fb{width:24px;height:24px;border:0;border-radius:8px;background:transparent;color:inherit;opacity:.7;cursor:pointer;display:grid;place-items:center}
+.theme-shell .proto.proto .fb:hover{background:rgba(255,255,255,.16);opacity:1}
+.theme-shell .proto.proto .fb.on{background:var(--brand);color:#fff;opacity:1}
+.theme-shell .proto.proto .fb .i{width:13px;height:13px}
+.theme-shell .proto.proto td{padding:0 16px;height:44px;border-bottom:1px solid var(--line);border-right:1px solid var(--line);white-space:nowrap;background:var(--surface)}
+.theme-shell .proto.proto tbody tr.c{cursor:pointer}
+.theme-shell .proto.proto tbody tr:hover td{background:var(--rowh)}
+.theme-shell .proto.proto td.id{font-weight:600}
+.theme-shell .proto.proto th.stc,.theme-shell .proto.proto td.stc{position:sticky;left:0;border-right:1px solid var(--line2)}
+.theme-shell .proto.proto th.stc{z-index:4}
+.theme-shell .proto.proto td.stc{z-index:1}
+.theme-shell .proto.proto .ph{color:var(--mute)}
+.theme-shell .proto.proto .badge{display:inline-flex;align-items:center;gap:6px;padding:2px 10px;border-radius:99px;font-size:12px;font-weight:600;line-height:1.5}
+.theme-shell .proto.proto .badge::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.theme-shell .proto.proto .b-lama{background:var(--nu-bg);color:var(--nu)}
+.theme-shell .proto.proto .b-baru{background:var(--ok-bg);color:var(--ok)}
+.theme-shell .proto.proto .b-edit{background:var(--in-bg);color:var(--in)}
+.theme-shell .proto.proto .b-skip{background:transparent;color:var(--mute);box-shadow:inset 0 0 0 1px var(--line2)}
+.theme-shell .proto.proto .b-mom{background:var(--wn-bg);color:var(--wn)}
+.theme-shell .proto.proto .pg{display:flex;justify-content:space-between;align-items:center;padding:10px 18px;color:var(--mute);font-size:13px;flex-wrap:wrap;gap:8px;border-top:1px solid var(--line)}
+.theme-shell .proto.proto .btn{display:inline-flex;align-items:center;gap:8px;justify-content:center;height:38px;border:1px solid var(--line2);background:var(--surface);padding:0 15px;border-radius:12px;cursor:pointer;font-weight:500;white-space:nowrap;transition:background-color .15s,transform .1s,box-shadow .15s}
+.theme-shell .proto.proto .btn:hover{background:var(--surface2)}
+.theme-shell .proto.proto .btn.p{background:linear-gradient(180deg,var(--brand),var(--brand-h));color:var(--brand-ink);border-color:var(--brand-h);box-shadow:0 4px 14px rgba(211,35,42,.28),inset 0 1px 0 rgba(255,255,255,.22)}
+.theme-shell .proto.proto .btn.p:hover{filter:brightness(1.07);background:linear-gradient(180deg,var(--brand),var(--brand-h))}
+.theme-shell .proto.proto .btn:active{transform:translateY(1px)}
+.theme-shell .proto.proto .btn:disabled{opacity:.45;cursor:not-allowed;transform:none;box-shadow:none}
+.theme-shell .proto.proto:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.theme-shell .proto.proto input:focus,.theme-shell .proto.proto select:focus{outline:2px solid var(--brand);outline-offset:-1px;border-color:var(--brand)}
+.theme-shell .proto.proto .drop{margin:20px;border:1.5px dashed var(--line2);border-radius:18px;padding:36px 20px;text-align:center;background:var(--surface2)}
+.theme-shell .proto.proto .drop.over{border-color:var(--brand);background:var(--brand-t)}
+.theme-shell .proto.proto .drop p{margin:6px 0}
+.theme-shell .proto.proto .drop .i{width:28px;height:28px;color:var(--mute)}
+.theme-shell .proto.proto .fileinfo{margin:20px;padding:10px 14px;border:1px solid var(--line2);border-left:3px solid var(--ok);border-radius:12px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;background:var(--surface)}
+.theme-shell .proto.proto .acts{display:flex;gap:10px;margin:0 20px 18px;flex-wrap:wrap;align-items:center}
+.theme-shell .proto.proto .prog{height:6px;background:var(--surface2);border-radius:3px;overflow:hidden;margin:0 20px 8px}
+.theme-shell .proto.proto .prog i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--brand-h),var(--brand));transition:width .25s}
+.theme-shell .proto.proto .steps{margin:0 20px 18px;color:var(--mute);font-size:13px}
+.theme-shell .proto.proto .alert{margin:0 0 14px;padding:11px 16px;border-radius:14px;display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap;background:var(--in-bg);color:var(--in);border:1px solid color-mix(in srgb,currentColor 18%,transparent)}
+.theme-shell .proto.proto .alert>span{flex:1;min-width:0}
+.theme-shell .proto.proto .alert .i{margin-top:3px}
+.theme-shell .proto.proto .alert.warn{background:var(--wn-bg);color:var(--wn)}
+.theme-shell .proto.proto .alert.err{background:var(--er-bg);color:var(--er)}
+.theme-shell .proto.proto .alert .btn{height:30px;padding:0 12px;font-size:12.5px;background:transparent;border-color:currentColor;color:inherit;box-shadow:none}
+.theme-shell .proto.proto .card .alert.err{margin:0 20px 16px}
+.theme-shell .proto.proto .note{padding:12px 22px;border-bottom:1px solid var(--line);color:var(--mute)}
+.theme-shell .proto.proto .note strong{color:var(--ink)}
+.theme-shell .proto.proto .sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;padding:16px 18px;border-bottom:1px solid var(--line)}
+.theme-shell .proto.proto .sum div{padding:14px 16px;border:1px solid var(--line);border-radius:16px;background:var(--surface);color:var(--mute);font-size:13px;box-shadow:var(--gi)}
+.theme-shell .proto.proto .sum b{font-size:28px;display:block;line-height:1.3;color:var(--ink);font-weight:600;margin-top:6px}
+.theme-shell .proto.proto .tabs{display:flex;gap:2px;padding:0 16px;border-bottom:1px solid var(--line)}
+.theme-shell .proto.proto .tabs button{border:0;background:none;padding:12px 12px;cursor:pointer;color:var(--mute);border-bottom:2px solid transparent;margin-bottom:-1px}
+.theme-shell .proto.proto .tabs button:hover{color:var(--ink)}
+.theme-shell .proto.proto .tabs button.on{color:var(--brand-x);font-weight:600;border-color:var(--brand)}
+.theme-shell .proto.proto .empty{padding:40px 20px;text-align:center;color:var(--mute);background:var(--surface)}
+.theme-shell .proto.proto .chips{display:flex;flex-wrap:wrap;gap:6px;padding:10px 16px;border-bottom:1px solid var(--line)}
+.theme-shell .proto.proto .chip{height:34px;border:1px solid var(--line2);background:var(--surface);padding:0 14px;border-radius:12px;cursor:pointer}
+.theme-shell .proto.proto .chip:hover{background:var(--surface2)}
+.theme-shell .proto.proto .chip.on{background:var(--brand-t);color:var(--brand-x);border-color:var(--brand);font-weight:600}
+.theme-shell .proto.proto .chip small{margin-left:6px;opacity:.7;font-size:12px}
+.theme-shell .proto.proto .pop{position:fixed;z-index:40;min-width:200px;max-width:280px;max-height:300px;overflow:auto;background:var(--glass2);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border:1px solid var(--line2);border-radius:16px;box-shadow:0 16px 40px rgba(0,0,0,.25);padding:6px}
+.theme-shell .proto.proto .pop button{display:block;width:100%;text-align:left;border:0;background:none;padding:8px 12px;border-radius:10px;cursor:pointer}
+.theme-shell .proto.proto .pop button:hover{background:var(--surface2)}
+.theme-shell .proto.proto .pop button.on{color:var(--brand-x);font-weight:600;background:var(--brand-t)}
+.theme-shell .proto.proto .drawer{position:fixed;top:0;right:0;bottom:0;width:min(460px,100%);background:var(--glass2);-webkit-backdrop-filter:blur(24px) saturate(1.5);backdrop-filter:blur(24px) saturate(1.5);border-left:1px solid var(--gb);box-shadow:-18px 0 44px rgba(0,0,0,.2),var(--gi);padding:22px;padding-top:calc(22px + env(safe-area-inset-top,0px));transform:translateX(105%);transition:transform .24s;overflow:auto;z-index:20;border-radius:24px 0 0 24px}
+.theme-shell .proto.proto .drawer.open{transform:none}
+.theme-shell .proto.proto .drawer h2{margin:0 0 4px;font-size:17px;font-weight:600}
+.theme-shell .proto.proto .drawer label{display:block;margin:14px 0 5px;font-size:13px;font-weight:500;color:var(--mute)}
+.theme-shell .proto.proto .drawer input{width:100%;height:38px;padding:0 13px;border:1px solid var(--line2);border-radius:12px;background:var(--surface)}
+.theme-shell .proto.proto .drawer input[readonly]{background:var(--surface2);color:var(--mute)}
+.theme-shell .proto.proto .drawer .row{display:flex;gap:8px;margin-top:22px;padding-top:16px;border-top:1px solid var(--line)}
+.theme-shell .proto.proto .mini{width:100%;min-width:0;border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-top:12px}
+.theme-shell .proto.proto .mini th{position:static;height:34px;border-bottom:1px solid var(--line);font-size:12px}
+.theme-shell .proto.proto .mini td{white-space:normal;height:auto;padding:8px 12px;vertical-align:top}
+.theme-shell .proto.proto .dp{position:relative}
+.theme-shell .proto.proto .dp input{padding-right:44px;cursor:pointer}
+.theme-shell .proto.proto .drawer .dp input[readonly]{background:var(--surface);color:var(--ink)}
+.theme-shell .proto.proto .dpb{position:absolute;right:4px;top:4px;width:30px;height:30px;border:0;background:none;border-radius:9px;color:var(--mute);cursor:pointer;display:grid;place-items:center}
+.theme-shell .proto.proto .dpb:hover{background:var(--surface2);color:var(--ink)}
+.theme-shell .proto.proto .cal{position:fixed;z-index:60;width:292px;padding:12px;border-radius:18px;background:var(--glass2);-webkit-backdrop-filter:blur(20px) saturate(1.5);backdrop-filter:blur(20px) saturate(1.5);border:1px solid var(--line2);box-shadow:0 18px 44px rgba(0,0,0,.28);color:var(--ink)}
+.theme-shell .proto.proto .ch{display:flex;gap:6px;align-items:center;margin-bottom:8px}
+.theme-shell .proto.proto .ch select{flex:1;height:34px;border:1px solid var(--line2);border-radius:10px;background:var(--surface);padding:0 8px;min-width:0}
+.theme-shell .proto.proto .cn{width:34px;height:34px;flex:none;border:1px solid var(--line2);background:var(--surface);border-radius:10px;cursor:pointer;font-size:18px;line-height:1}
+.theme-shell .proto.proto .cn:hover{background:var(--surface2)}
+.theme-shell .proto.proto .cw,.theme-shell .proto.proto .cg{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center}
+.theme-shell .proto.proto .cw span{font-size:11.5px;color:var(--mute);padding:4px 0;font-weight:600}
+.theme-shell .proto.proto .cd{height:34px;border:0;border-radius:10px;background:none;cursor:pointer;font-size:13px}
+.theme-shell .proto.proto .cd:hover{background:var(--surface2)}
+.theme-shell .proto.proto .cd.out{color:var(--mute);opacity:.6}
+.theme-shell .proto.proto .cd.today{box-shadow:inset 0 0 0 1px var(--brand)}
+.theme-shell .proto.proto .cd.sel{background:var(--brand);color:#fff;opacity:1;font-weight:600}
+.theme-shell .proto.proto .cf{display:flex;justify-content:space-between;margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
+.theme-shell .proto.proto .toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translate(-50%,16px);background:var(--ink);color:var(--bg);padding:11px 18px;border-radius:14px;border-left:3px solid var(--ok);opacity:0;pointer-events:none;transition:.2s;z-index:50;max-width:90%}
+.theme-shell .proto.proto .toast.show{opacity:1;transform:translate(-50%,0)}
+.theme-shell .proto.proto .hide{display:none!important}
+@keyframes fi{from{opacity:0;transform:translateY(6px)}}
+@media (prefers-reduced-motion:reduce){.proto *{transition:none!important;animation:none!important}}
+
+/* Kembalikan svg ke inline seperti di prototype (Tailwind preflight membuatnya block) */
+.theme-shell .proto.proto svg {
+  display: inline;
+}
+
+/* Halaman login */
+.theme-shell .proto.login{min-height:100vh;display:grid;place-items:center;padding:24px}
+.theme-shell .proto.proto .lcard{width:min(400px,100%);padding:28px}
+.theme-shell .proto.proto .lcard h1{margin:0 0 4px}
+.theme-shell .proto.proto .lcard .sub{margin:0 0 8px}
+.theme-shell .proto.proto .lcard .alert.err{margin:14px 0 0}
+.theme-shell .proto.proto .lcard label{display:block;margin:14px 0 5px;font-size:13px;font-weight:500;color:var(--mute)}
+.theme-shell .proto.proto .lcard input{width:100%;height:38px;padding:0 13px;border:1px solid var(--line2);border-radius:12px;background:var(--surface)}
+.theme-shell .proto.proto .lcard .btn.p{width:100%;margin-top:22px}
+.theme-shell .proto.proto .lbrand{display:flex;align-items:center;gap:10px;margin-bottom:18px}
+.theme-shell .proto.proto .lbrand i{width:4px;height:30px;border-radius:2px;background:var(--brand);box-shadow:0 0 12px rgba(211,35,42,.5)}
+.theme-shell .proto.proto .lbrand b{display:block;font-size:15px;line-height:1.3}
+.theme-shell .proto.proto .lbrand small{display:block;font-size:12px;color:var(--mute)}
+
+/* Dropdown di drawer edit (untuk kolom enum) */
+.theme-shell .proto.proto .drawer select{width:100%;height:38px;padding:0 13px;border:1px solid var(--line2);border-radius:12px;background:var(--surface);color:var(--ink)}
